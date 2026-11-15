@@ -1,8 +1,12 @@
 package com.mattmx.nametags.config;
 
 import com.mattmx.nametags.NameTags;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.jetbrains.annotations.NotNull;
 
@@ -19,7 +23,7 @@ public enum TextFormatter {
     ),
     LEGACY(
         "legacy",
-        (line) -> getLegacySerializer().deserialize(convertLegacyHex(line.replace(NameTags.LEGACY_CHAR, '&')))
+        (line) -> withSprites(getLegacySerializer().deserialize(convertLegacyHex(line.replace(NameTags.LEGACY_CHAR, '&'))))
     ),
     SMART(
         "smart",
@@ -118,6 +122,16 @@ public enum TextFormatter {
 
     public static @NotNull LegacyComponentSerializer getLegacySerializer() {
         return legacy;
+    }
+
+    // The legacy parser leaves <sprite:items:item/...> as text; it becomes a white item sprite (Minecraft 1.21.9+).
+    private static final TextReplacementConfig SPRITES = TextReplacementConfig.builder()
+        .match(Pattern.compile("<sprite:items:(item/[a-z0-9_]+)>"))
+        .replacement((match, builder) -> Component.object(ObjectContents.sprite(Key.key("items"), Key.key(match.group(1)))).color(NamedTextColor.WHITE))
+        .build();
+
+    private static @NotNull Component withSprites(@NotNull Component component) {
+        return component.replaceText(SPRITES);
     }
 
     private final @NotNull String identifier;

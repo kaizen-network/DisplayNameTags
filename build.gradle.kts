@@ -34,6 +34,8 @@ repositories {
 dependencies {
     // Provided
     compileOnly(libs.paper)
+    // Object (sprite) components; Paper 1.21.11 ships this version.
+    compileOnly("net.kyori:adventure-api:4.26.1")
     compileOnly(libs.placeholderapi)
     compileOnly(libs.tab)
     compileOnly(libs.packetevents)
