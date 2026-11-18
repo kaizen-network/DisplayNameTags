@@ -14,10 +14,14 @@ import com.mattmx.nametags.entity.NameTagEntity;
 import com.mattmx.nametags.hook.PapiHook;
 import com.mattmx.nametags.utils.ComponentUtils;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.ObjectComponent;
 import net.kyori.adventure.text.TextComponent;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Responsible for two things:
@@ -92,6 +96,11 @@ public class PlayServerEntityMetaDataHandler {
                     }
                 }
 
+                // ChatCraft cannot read sprite (object) components and disconnects on them.
+                if (textEntry != null && isChatCraft(eventClone.getPlayer())) {
+                    textEntry.setValue(withoutSprites((Component) textEntry.getValue()));
+                }
+
                 // Backwards compatibility for clients older than 1.20.2
                 // Mojank changed the passenger origin point when riding an entity so the tag appears inside their head.
                 if (isOldClient && !containsEntityOffset) {
@@ -139,4 +148,24 @@ public class PlayServerEntityMetaDataHandler {
         });
     }
 
+
+    private static boolean isChatCraft(@Nullable Player viewer) {
+        return viewer != null && "ChatCraft".equalsIgnoreCase(viewer.getClientBrandName());
+    }
+
+    // Each sprite becomes the ❂ mark the other non-sprite consumers show.
+    private static @NotNull Component withoutSprites(@NotNull Component component) {
+        if (component instanceof ObjectComponent) {
+            return Component.text("❂", component.style());
+        }
+        List<Component> children = component.children();
+        if (children.isEmpty()) {
+            return component;
+        }
+        List<Component> replaced = new ArrayList<>(children.size());
+        for (Component child : children) {
+            replaced.add(withoutSprites(child));
+        }
+        return component.children(replaced);
+    }
 }
