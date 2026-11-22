@@ -150,9 +150,11 @@ public class PlayServerEntityMetaDataHandler {
 
 
     // ChatCraft sends its brand a few ticks after joining, so a viewer without a brand yet counts too.
+    // On 1.21.9 and newer it says "vanilla", but its render distance is 2 from the start.
     private static boolean mayBeChatCraft(@Nullable Player viewer) {
         String brand = viewer == null ? null : viewer.getClientBrandName();
-        return brand == null || "ChatCraft".equalsIgnoreCase(brand);
+        return brand == null || "ChatCraft".equalsIgnoreCase(brand)
+            || ("vanilla".equalsIgnoreCase(brand) && viewer.getClientViewDistance() <= 2);
     }
 
     // Each sprite becomes the ❂ mark the other non-sprite consumers show.
