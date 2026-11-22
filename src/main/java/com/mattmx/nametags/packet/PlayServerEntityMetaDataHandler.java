@@ -97,7 +97,7 @@ public class PlayServerEntityMetaDataHandler {
                 }
 
                 // ChatCraft cannot read sprite (object) components and disconnects on them.
-                if (textEntry != null && isChatCraft(eventClone.getPlayer())) {
+                if (textEntry != null && mayBeChatCraft(eventClone.getPlayer())) {
                     textEntry.setValue(withoutSprites((Component) textEntry.getValue()));
                 }
 
@@ -149,8 +149,10 @@ public class PlayServerEntityMetaDataHandler {
     }
 
 
-    private static boolean isChatCraft(@Nullable Player viewer) {
-        return viewer != null && "ChatCraft".equalsIgnoreCase(viewer.getClientBrandName());
+    // ChatCraft sends its brand a few ticks after joining, so a viewer without a brand yet counts too.
+    private static boolean mayBeChatCraft(@Nullable Player viewer) {
+        String brand = viewer == null ? null : viewer.getClientBrandName();
+        return brand == null || "ChatCraft".equalsIgnoreCase(brand);
     }
 
     // Each sprite becomes the ❂ mark the other non-sprite consumers show.
