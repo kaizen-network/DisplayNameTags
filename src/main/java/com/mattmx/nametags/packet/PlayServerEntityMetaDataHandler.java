@@ -7,6 +7,7 @@ import com.github.retrooper.packetevents.manager.server.VersionComparison;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
+import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.util.Vector3f;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityMetadata;
 import com.mattmx.nametags.NameTags;
@@ -18,6 +19,9 @@ import net.kyori.adventure.text.TextComponent;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Responsible for two things:
@@ -51,25 +55,29 @@ public class PlayServerEntityMetaDataHandler {
     public static void handlePacket(@NotNull PacketSendEvent event) {
         final NameTags plugin = NameTags.getInstance();
 
-        final PacketSendEvent eventClone = event.clone();
-
         final WrapperPlayServerEntityMetadata packet0 = new WrapperPlayServerEntityMetadata(event);
 
         final NameTagEntity nameTagEntity = plugin.getEntityManager().getNameTagEntityByTagEntityId(packet0.getEntityId());
 
         if (nameTagEntity == null) {
-            eventClone.cleanUp();
             return;
         }
 
         event.setCancelled(true);
 
-        WrapperPlayServerEntityMetadata packet = new WrapperPlayServerEntityMetadata(eventClone);
+        // Own copy: event.clone() shares its buffer with netty, which still works on it while the executor runs.
+        final User user = event.getUser();
+        final Player to = event.getPlayer();
+        final List<EntityData<?>> metadata = new ArrayList<>();
+        for (final EntityData<?> data : packet0.getEntityMetadata()) {
+            metadata.add(new EntityData(data.getIndex(), data.getType(), data.getValue()));
+        }
+        final WrapperPlayServerEntityMetadata packet = new WrapperPlayServerEntityMetadata(packet0.getEntityId(), metadata);
 
         // This could prove a concurrency issue, maybe we should keep track of if there is a newer packet processing?
         plugin.getExecutor().execute(() -> {
             try {
-                boolean isOldClient = eventClone.getUser()
+                boolean isOldClient = user
                     .getClientVersion()
                     .isOlderThan(ClientVersion.V_1_20_2);
 
@@ -109,13 +117,12 @@ public class PlayServerEntityMetaDataHandler {
                     textEntry != null
                 ) {
                     final TextComponent originalText = (TextComponent) textEntry.getValue();
-                    final Player to = eventClone.getPlayer();
 
                     boolean containsRelativePlaceholder = ComponentUtils.contains(originalText, RELATIVE_ARG_PREFIX);
 
                     // If it doesn't have any placeholders in then stop
                     if (!containsRelativePlaceholder) {
-                        eventClone.getUser().sendPacketSilently(packet);
+                        user.sendPacketSilently(packet);
                         return;
                     }
 
@@ -129,9 +136,9 @@ public class PlayServerEntityMetaDataHandler {
                     }
 
                     textEntry.setValue(textWithRelativeApplied);
-                    eventClone.getUser().sendPacketSilently(packet);
+                    user.sendPacketSilently(packet);
                 } else {
-                    eventClone.getUser().sendPacketSilently(packet);
+                    user.sendPacketSilently(packet);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
